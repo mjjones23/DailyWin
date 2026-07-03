@@ -22,6 +22,22 @@ const CATEGORY_COLORS = {
   Fitness: { bg: "#D1FAE5", text: "#047857" },
 };
 
+const getTodayLabel = () =>
+  new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+
+function TaskCheckbox({ completed }) {
+  return (
+    <View style={[styles.checkbox, completed && styles.checkboxCompleted]}>
+      {completed && <Text style={styles.checkmark}>✓</Text>}
+    </View>
+  );
+}
+
 export default function App() {
   const [task, setTask] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("Personal");
@@ -116,14 +132,41 @@ export default function App() {
     );
   };
 
+  const startFreshToday = () => {
+    Alert.alert(
+      "DailyWin",
+      "Start fresh for today? This will clear all your current tasks.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Start Fresh Today",
+          onPress: () => setTodos([]),
+        },
+      ]
+    );
+  };
+
   const completedTasks = todos.filter((todo) => todo.completed).length;
   const totalTasks = todos.length;
 
-  return (
-    <SafeAreaView style={styles.container}>
+  const renderHeader = () => (
+    <View style={styles.headerContent}>
       <View style={styles.header}>
         <Text style={styles.title}>DailyWin</Text>
         <Text style={styles.subtitle}>Stack small wins every day.</Text>
+      </View>
+
+      <View style={styles.todayCard}>
+        <View style={styles.todayCardLeft}>
+          <Text style={styles.todayLabel}>Today</Text>
+          <Text style={styles.dateText}>{getTodayLabel()}</Text>
+        </View>
+        <TouchableOpacity
+          style={styles.startFreshButton}
+          onPress={startFreshToday}
+        >
+          <Text style={styles.startFreshButtonText}>Start Fresh Today</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.statsCard}>
@@ -141,14 +184,12 @@ export default function App() {
       >
         {CATEGORIES.map((category) => {
           const isSelected = selectedCategory === category;
-          const colors = CATEGORY_COLORS[category];
 
           return (
             <TouchableOpacity
               key={category}
               style={[
                 styles.categoryChip,
-                { backgroundColor: colors.bg },
                 isSelected && styles.categoryChipSelected,
               ]}
               onPress={() => setSelectedCategory(category)}
@@ -156,7 +197,6 @@ export default function App() {
               <Text
                 style={[
                   styles.categoryChipText,
-                  { color: colors.text },
                   isSelected && styles.categoryChipTextSelected,
                 ]}
               >
@@ -171,6 +211,7 @@ export default function App() {
         <TextInput
           style={styles.input}
           placeholder="Add a new task..."
+          placeholderTextColor="#9CA3AF"
           value={task}
           onChangeText={setTask}
           onSubmitEditing={addTodo}
@@ -196,39 +237,49 @@ export default function App() {
           </TouchableOpacity>
         </View>
       )}
+    </View>
+  );
 
-      {todos.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <Text style={styles.emptyText}>No tasks yet.</Text>
-          <Text style={styles.emptySubtext}>Add your first win above.</Text>
-        </View>
-      ) : (
-        <FlatList
-          data={todos}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
-          keyboardShouldPersistTaps="handled"
-          renderItem={({ item }) => {
-            const colors =
-              CATEGORY_COLORS[item.category] || CATEGORY_COLORS.Personal;
+  const renderEmpty = () => (
+    <View style={styles.emptyContainer}>
+      <Text style={styles.emptyText}>No tasks yet.</Text>
+      <Text style={styles.emptySubtext}>Add your first win above.</Text>
+    </View>
+  );
 
-            return (
-              <View style={styles.todoItem}>
-                <TouchableOpacity
-                  style={styles.todoTextContainer}
-                  onPress={() => toggleComplete(item.id)}
-                >
-                  <View style={styles.todoRow}>
+  return (
+    <SafeAreaView style={styles.container}>
+      <FlatList
+        data={todos}
+        keyExtractor={(item) => item.id}
+        ListHeaderComponent={renderHeader}
+        ListEmptyComponent={renderEmpty}
+        contentContainerStyle={styles.listContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        renderItem={({ item }) => {
+          const colors =
+            CATEGORY_COLORS[item.category] || CATEGORY_COLORS.Personal;
+
+          return (
+            <View style={styles.todoItem}>
+              <TouchableOpacity
+                style={styles.todoContent}
+                onPress={() => toggleComplete(item.id)}
+                activeOpacity={0.7}
+              >
+                <TaskCheckbox completed={item.completed} />
+                <View style={styles.todoBody}>
+                  <View style={styles.todoTextRow}>
                     <Text
                       style={[
                         styles.todoText,
                         item.completed && styles.completedText,
                       ]}
+                      numberOfLines={2}
                     >
-                      {item.completed ? "✅ " : "⭕ "}
                       {item.text}
                     </Text>
-
                     <View
                       style={[
                         styles.categoryBadge,
@@ -236,25 +287,29 @@ export default function App() {
                       ]}
                     >
                       <Text
-                        style={[styles.categoryBadgeText, { color: colors.text }]}
+                        style={[
+                          styles.categoryBadgeText,
+                          { color: colors.text },
+                        ]}
                       >
                         {item.category}
                       </Text>
                     </View>
                   </View>
-                </TouchableOpacity>
+                </View>
+              </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={styles.deleteButton}
-                  onPress={() => deleteTodo(item.id)}
-                >
-                  <Text style={styles.deleteText}>Delete</Text>
-                </TouchableOpacity>
-              </View>
-            );
-          }}
-        />
-      )}
+              <TouchableOpacity
+                style={styles.deleteButton}
+                onPress={() => deleteTodo(item.id)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Text style={styles.deleteText}>Delete</Text>
+              </TouchableOpacity>
+            </View>
+          );
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -262,175 +317,267 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F5F7FB",
-    padding: 20,
+    backgroundColor: "#F4F6FA",
+  },
+  listContent: {
+    paddingHorizontal: 20,
+    paddingTop: 6,
+    paddingBottom: 28,
+    flexGrow: 1,
+  },
+  headerContent: {
+    marginBottom: 2,
   },
   header: {
-    marginTop: 30,
-    marginBottom: 20,
+    marginTop: 4,
+    marginBottom: 10,
   },
   title: {
-    fontSize: 36,
-    fontWeight: "900",
+    fontSize: 24,
+    fontWeight: "800",
     color: "#111827",
+    letterSpacing: -0.4,
   },
   subtitle: {
-    fontSize: 16,
+    fontSize: 13,
     color: "#6B7280",
-    marginTop: 6,
+    marginTop: 2,
+  },
+  todayCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "#FFFFFF",
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    marginBottom: 8,
+    gap: 10,
+  },
+  todayCardLeft: {
+    flex: 1,
+  },
+  todayLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#2563EB",
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+    marginBottom: 2,
+  },
+  dateText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#111827",
+  },
+  startFreshButton: {
+    backgroundColor: "#EFF6FF",
+    borderWidth: 1,
+    borderColor: "#BFDBFE",
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+  },
+  startFreshButtonText: {
+    color: "#2563EB",
+    fontWeight: "600",
+    fontSize: 11,
   },
   statsCard: {
-    backgroundColor: "#111827",
-    padding: 18,
-    borderRadius: 18,
-    marginBottom: 18,
+    backgroundColor: "#FFFFFF",
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    marginBottom: 10,
+    borderLeftWidth: 3,
+    borderLeftColor: "#2563EB",
   },
   statsTitle: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "800",
+    color: "#111827",
+    fontSize: 13,
+    fontWeight: "700",
   },
   statsText: {
-    color: "#D1D5DB",
-    fontSize: 15,
-    marginTop: 6,
+    color: "#6B7280",
+    fontSize: 13,
+    marginTop: 2,
   },
   categoryLabel: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#374151",
-    marginBottom: 8,
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#6B7280",
+    marginBottom: 6,
   },
   categoryRow: {
     flexDirection: "row",
-    gap: 8,
-    marginBottom: 14,
+    gap: 6,
+    marginBottom: 10,
     paddingRight: 4,
   },
   categoryChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: 20,
-    borderWidth: 2,
-    borderColor: "transparent",
+    borderWidth: 1.5,
+    borderColor: "#E5E7EB",
+    backgroundColor: "#FFFFFF",
   },
   categoryChipSelected: {
-    borderColor: "#111827",
+    borderColor: "#2563EB",
+    backgroundColor: "#2563EB",
   },
   categoryChipText: {
-    fontSize: 14,
-    fontWeight: "700",
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#6B7280",
   },
   categoryChipTextSelected: {
-    fontWeight: "800",
+    color: "#FFFFFF",
+    fontWeight: "700",
   },
   inputContainer: {
     flexDirection: "row",
+    alignItems: "center",
     backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 8,
-    marginBottom: 12,
+    borderRadius: 12,
+    padding: 4,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
   },
   input: {
     flex: 1,
-    fontSize: 16,
-    paddingHorizontal: 12,
+    fontSize: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
     color: "#111827",
   },
   addButton: {
     backgroundColor: "#2563EB",
-    paddingHorizontal: 20,
-    justifyContent: "center",
-    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
   },
   addButtonText: {
     color: "#FFFFFF",
-    fontWeight: "800",
-    fontSize: 16,
+    fontWeight: "700",
+    fontSize: 14,
   },
   actionRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 12,
+    marginBottom: 10,
+    paddingHorizontal: 2,
   },
-  clearButton: {},
+  clearButton: {
+    paddingVertical: 6,
+  },
   clearButtonText: {
     color: "#2563EB",
-    fontWeight: "700",
+    fontWeight: "600",
+    fontSize: 13,
   },
   deleteAllButton: {
     backgroundColor: "#FEE2E2",
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 10,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
   },
   deleteAllButtonText: {
     color: "#DC2626",
-    fontWeight: "800",
-  },
-  list: {
-    paddingBottom: 30,
+    fontWeight: "600",
+    fontSize: 13,
   },
   todoItem: {
     backgroundColor: "#FFFFFF",
-    padding: 16,
-    borderRadius: 16,
-    marginBottom: 12,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    marginBottom: 6,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    borderWidth: 1,
+    borderColor: "#F3F4F6",
   },
-  todoTextContainer: {
+  todoContent: {
     flex: 1,
-    marginRight: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    marginRight: 6,
   },
-  todoRow: {
+  checkbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: "#D1D5DB",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 8,
+  },
+  checkboxCompleted: {
+    backgroundColor: "#2563EB",
+    borderColor: "#2563EB",
+  },
+  checkmark: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "800",
+    lineHeight: 12,
+  },
+  todoBody: {
+    flex: 1,
+  },
+  todoTextRow: {
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",
-    gap: 8,
+    gap: 6,
   },
   todoText: {
-    fontSize: 16,
-    color: "#111827",
     flexShrink: 1,
+    fontSize: 14,
+    color: "#111827",
+    lineHeight: 18,
   },
   completedText: {
     textDecorationLine: "line-through",
     color: "#9CA3AF",
   },
   categoryBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+    flexShrink: 0,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6,
   },
   categoryBadgeText: {
-    fontSize: 12,
-    fontWeight: "700",
+    fontSize: 10,
+    fontWeight: "600",
   },
   deleteButton: {
-    backgroundColor: "#FEE2E2",
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 10,
+    paddingVertical: 4,
+    paddingHorizontal: 4,
   },
   deleteText: {
     color: "#DC2626",
-    fontWeight: "800",
+    fontWeight: "500",
+    fontSize: 11,
+    opacity: 0.85,
   },
   emptyContainer: {
     alignItems: "center",
-    marginTop: 80,
+    marginTop: 40,
+    paddingBottom: 20,
   },
   emptyText: {
-    fontSize: 22,
-    fontWeight: "800",
+    fontSize: 18,
+    fontWeight: "700",
     color: "#111827",
   },
   emptySubtext: {
-    fontSize: 15,
+    fontSize: 14,
     color: "#6B7280",
-    marginTop: 6,
+    marginTop: 4,
   },
 });
