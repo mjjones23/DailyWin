@@ -3,6 +3,17 @@
 DailyWin is a simple productivity app built with React Native and Expo.  
 It helps users stack small wins every day by creating, organizing, completing, and saving daily tasks.
 
+## Screenshots
+
+### Progress and Streak
+![DailyWin completed task screen](screenshots/dailywin-completed.jpg)
+
+### Task List
+![DailyWin task list screen](screenshots/dailywin-tasks.jpg)
+
+### Empty State
+![DailyWin empty screen](screenshots/dailywin-empty.jpg)
+
 ## Features
 
 - Add daily tasks

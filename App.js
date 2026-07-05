@@ -7,6 +7,8 @@ import {
   TouchableOpacity,
   FlatList,
   Keyboard,
+  KeyboardAvoidingView,
+  Platform,
   SafeAreaView,
   Alert,
   ScrollView,
@@ -89,6 +91,178 @@ function TaskCheckbox({ completed }) {
   return (
     <View style={[styles.checkbox, completed && styles.checkboxCompleted]}>
       {completed && <Text style={styles.checkmark}>✓</Text>}
+    </View>
+  );
+}
+
+function EmptyState() {
+  return (
+    <View style={styles.emptyContainer}>
+      <Text style={styles.emptyText}>No tasks yet.</Text>
+      <Text style={styles.emptySubtext}>Add your first win above.</Text>
+    </View>
+  );
+}
+
+function AppListHeader({
+  completedTasks,
+  totalTasks,
+  displayStreak,
+  dailyQuote,
+  selectedCategory,
+  onSelectCategory,
+  task,
+  onChangeTask,
+  onAddTask,
+  hasTodos,
+  onStartFreshToday,
+  onClearCompleted,
+  onDeleteAll,
+}) {
+  return (
+    <View style={styles.headerContent}>
+      <View style={styles.header}>
+        <Text style={styles.title}>DailyWin</Text>
+        <Text style={styles.subtitle}>Stack small wins every day.</Text>
+      </View>
+
+      <View style={styles.todayCard}>
+        <View style={styles.todayCardLeft}>
+          <Text style={styles.todayLabel}>Today</Text>
+          <Text style={styles.dateText}>{getTodayLabel()}</Text>
+        </View>
+        <TouchableOpacity
+          style={styles.startFreshButton}
+          onPress={onStartFreshToday}
+        >
+          <Text style={styles.startFreshButtonText}>Start Fresh Today</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.statsCard}>
+        <Text style={styles.statsTitle}>Today&apos;s Progress</Text>
+        <Text style={styles.statsText}>
+          {completedTasks} of {totalTasks} tasks completed
+        </Text>
+      </View>
+
+      <View style={styles.streakCard}>
+        <View style={styles.streakCardTop}>
+          <Text style={styles.streakTitle}>Daily Streak</Text>
+          <Text style={styles.streakValue}>
+            {formatStreakLabel(displayStreak)}
+          </Text>
+        </View>
+        <Text style={styles.streakHint}>
+          Complete one task today to keep your streak alive.
+        </Text>
+      </View>
+
+      <View style={styles.quoteCard}>
+        <Text style={styles.quoteLabel}>Daily Quote</Text>
+        <Text style={styles.quoteText}>&ldquo;{dailyQuote}&rdquo;</Text>
+      </View>
+
+      <Text style={styles.categoryLabel}>Category</Text>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.categoryRow}
+        keyboardShouldPersistTaps="handled"
+      >
+        {CATEGORIES.map((category) => {
+          const isSelected = selectedCategory === category;
+
+          return (
+            <TouchableOpacity
+              key={category}
+              style={[
+                styles.categoryChip,
+                isSelected && styles.categoryChipSelected,
+              ]}
+              onPress={() => onSelectCategory(category)}
+            >
+              <Text
+                style={[
+                  styles.categoryChipText,
+                  isSelected && styles.categoryChipTextSelected,
+                ]}
+              >
+                {category}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      <View style={styles.inputContainer}>
+        <TextInput
+          style={styles.input}
+          placeholder="Add a new task..."
+          placeholderTextColor="#9CA3AF"
+          value={task}
+          onChangeText={onChangeTask}
+          onSubmitEditing={onAddTask}
+          returnKeyType="done"
+        />
+
+        <TouchableOpacity style={styles.addButton} onPress={onAddTask}>
+          <Text style={styles.addButtonText}>Add</Text>
+        </TouchableOpacity>
+      </View>
+
+      {hasTodos && (
+        <View style={styles.actionRow}>
+          <TouchableOpacity style={styles.clearButton} onPress={onClearCompleted}>
+            <Text style={styles.clearButtonText}>Clear Completed</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.deleteAllButton} onPress={onDeleteAll}>
+            <Text style={styles.deleteAllButtonText}>Delete All</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function TodoListItem({ item, onToggleComplete, onDelete }) {
+  const colors = CATEGORY_COLORS[item.category] || CATEGORY_COLORS.Personal;
+
+  return (
+    <View style={styles.todoItem}>
+      <TouchableOpacity
+        style={styles.todoContent}
+        onPress={() => onToggleComplete(item.id)}
+        activeOpacity={0.7}
+      >
+        <TaskCheckbox completed={item.completed} />
+        <View style={styles.todoBody}>
+          <View style={styles.todoTextRow}>
+            <Text
+              style={[styles.todoText, item.completed && styles.completedText]}
+              numberOfLines={2}
+            >
+              {item.text}
+            </Text>
+            <View
+              style={[styles.categoryBadge, { backgroundColor: colors.bg }]}
+            >
+              <Text style={[styles.categoryBadgeText, { color: colors.text }]}>
+                {item.category}
+              </Text>
+            </View>
+          </View>
+        </View>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.deleteButton}
+        onPress={() => onDelete(item.id)}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      >
+        <Text style={styles.deleteText}>Delete</Text>
+      </TouchableOpacity>
     </View>
   );
 }
@@ -277,184 +451,48 @@ export default function App() {
   );
   const dailyQuote = getDailyQuote();
 
-  const renderHeader = () => (
-    <View style={styles.headerContent}>
-      <View style={styles.header}>
-        <Text style={styles.title}>DailyWin</Text>
-        <Text style={styles.subtitle}>Stack small wins every day.</Text>
-      </View>
-
-      <View style={styles.todayCard}>
-        <View style={styles.todayCardLeft}>
-          <Text style={styles.todayLabel}>Today</Text>
-          <Text style={styles.dateText}>{getTodayLabel()}</Text>
-        </View>
-        <TouchableOpacity
-          style={styles.startFreshButton}
-          onPress={startFreshToday}
-        >
-          <Text style={styles.startFreshButtonText}>Start Fresh Today</Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.statsCard}>
-        <Text style={styles.statsTitle}>Today&apos;s Progress</Text>
-        <Text style={styles.statsText}>
-          {completedTasks} of {totalTasks} tasks completed
-        </Text>
-      </View>
-
-      <View style={styles.streakCard}>
-        <View style={styles.streakCardTop}>
-          <Text style={styles.streakTitle}>Daily Streak</Text>
-          <Text style={styles.streakValue}>
-            {formatStreakLabel(displayStreak)}
-          </Text>
-        </View>
-        <Text style={styles.streakHint}>
-          Complete one task today to keep your streak alive.
-        </Text>
-      </View>
-
-      <View style={styles.quoteCard}>
-        <Text style={styles.quoteLabel}>Daily Quote</Text>
-        <Text style={styles.quoteText}>&ldquo;{dailyQuote}&rdquo;</Text>
-      </View>
-
-      <Text style={styles.categoryLabel}>Category</Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.categoryRow}
-      >
-        {CATEGORIES.map((category) => {
-          const isSelected = selectedCategory === category;
-
-          return (
-            <TouchableOpacity
-              key={category}
-              style={[
-                styles.categoryChip,
-                isSelected && styles.categoryChipSelected,
-              ]}
-              onPress={() => setSelectedCategory(category)}
-            >
-              <Text
-                style={[
-                  styles.categoryChipText,
-                  isSelected && styles.categoryChipTextSelected,
-                ]}
-              >
-                {category}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
-
-      <View style={styles.inputContainer}>
-        <TextInput
-          style={styles.input}
-          placeholder="Add a new task..."
-          placeholderTextColor="#9CA3AF"
-          value={task}
-          onChangeText={setTask}
-          onSubmitEditing={addTodo}
-          returnKeyType="done"
-        />
-
-        <TouchableOpacity style={styles.addButton} onPress={addTodo}>
-          <Text style={styles.addButtonText}>Add</Text>
-        </TouchableOpacity>
-      </View>
-
-      {todos.length > 0 && (
-        <View style={styles.actionRow}>
-          <TouchableOpacity style={styles.clearButton} onPress={clearCompleted}>
-            <Text style={styles.clearButtonText}>Clear Completed</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.deleteAllButton}
-            onPress={deleteAllTodos}
-          >
-            <Text style={styles.deleteAllButtonText}>Delete All</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-    </View>
-  );
-
-  const renderEmpty = () => (
-    <View style={styles.emptyContainer}>
-      <Text style={styles.emptyText}>No tasks yet.</Text>
-      <Text style={styles.emptySubtext}>Add your first win above.</Text>
-    </View>
+  const listHeader = (
+    <AppListHeader
+      completedTasks={completedTasks}
+      totalTasks={totalTasks}
+      displayStreak={displayStreak}
+      dailyQuote={dailyQuote}
+      selectedCategory={selectedCategory}
+      onSelectCategory={setSelectedCategory}
+      task={task}
+      onChangeTask={setTask}
+      onAddTask={addTodo}
+      hasTodos={todos.length > 0}
+      onStartFreshToday={startFreshToday}
+      onClearCompleted={clearCompleted}
+      onDeleteAll={deleteAllTodos}
+    />
   );
 
   return (
     <SafeAreaView style={styles.container}>
-      <FlatList
-        data={todos}
-        keyExtractor={(item) => item.id}
-        ListHeaderComponent={renderHeader}
-        ListEmptyComponent={renderEmpty}
-        contentContainerStyle={styles.listContent}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        renderItem={({ item }) => {
-          const colors =
-            CATEGORY_COLORS[item.category] || CATEGORY_COLORS.Personal;
-
-          return (
-            <View style={styles.todoItem}>
-              <TouchableOpacity
-                style={styles.todoContent}
-                onPress={() => toggleComplete(item.id)}
-                activeOpacity={0.7}
-              >
-                <TaskCheckbox completed={item.completed} />
-                <View style={styles.todoBody}>
-                  <View style={styles.todoTextRow}>
-                    <Text
-                      style={[
-                        styles.todoText,
-                        item.completed && styles.completedText,
-                      ]}
-                      numberOfLines={2}
-                    >
-                      {item.text}
-                    </Text>
-                    <View
-                      style={[
-                        styles.categoryBadge,
-                        { backgroundColor: colors.bg },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.categoryBadgeText,
-                          { color: colors.text },
-                        ]}
-                      >
-                        {item.category}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.deleteButton}
-                onPress={() => deleteTodo(item.id)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Text style={styles.deleteText}>Delete</Text>
-              </TouchableOpacity>
-            </View>
-          );
-        }}
-      />
+      <KeyboardAvoidingView
+        style={styles.keyboardView}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
+        <FlatList
+          data={todos}
+          keyExtractor={(item) => item.id}
+          ListHeaderComponent={listHeader}
+          ListEmptyComponent={EmptyState}
+          contentContainerStyle={styles.listContent}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
+          renderItem={({ item }) => (
+            <TodoListItem
+              item={item}
+              onToggleComplete={toggleComplete}
+              onDelete={deleteTodo}
+            />
+          )}
+        />
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -464,10 +502,13 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#F4F6FA",
   },
+  keyboardView: {
+    flex: 1,
+  },
   listContent: {
     paddingHorizontal: 20,
     paddingTop: 6,
-    paddingBottom: 28,
+    paddingBottom: 40,
     flexGrow: 1,
   },
   headerContent: {
