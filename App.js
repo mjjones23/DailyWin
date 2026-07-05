@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -14,6 +14,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const CATEGORIES = ["Personal", "Work", "Study", "Fitness"];
+const STREAK_KEY = "dailywin_streak";
 
 const CATEGORY_COLORS = {
   Personal: { bg: "#E0E7FF", text: "#4338CA" },
@@ -30,6 +31,60 @@ const getTodayLabel = () =>
     year: "numeric",
   });
 
+const getDateKey = (date = new Date()) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const getYesterdayKey = () => {
+  const date = new Date();
+  date.setDate(date.getDate() - 1);
+  return getDateKey(date);
+};
+
+const getDisplayStreak = (streak, lastWinDate) => {
+  if (!lastWinDate || streak === 0) {
+    return 0;
+  }
+
+  const today = getDateKey();
+  const yesterday = getYesterdayKey();
+
+  if (lastWinDate === today || lastWinDate === yesterday) {
+    return streak;
+  }
+
+  return 0;
+};
+
+const formatStreakLabel = (count) => `${count} ${count === 1 ? "day" : "days"}`;
+
+const MOTIVATIONAL_QUOTES = [
+  "Small steps every day lead to big wins.",
+  "Progress, not perfection.",
+  "One task at a time is enough.",
+  "Start small. Finish strong.",
+  "Today's effort builds tomorrow's momentum.",
+  "You do not need to do everything. Just begin.",
+  "Consistency beats intensity.",
+  "A little progress is still progress.",
+  "Show up for yourself today.",
+  "Tiny wins add up fast.",
+  "Focus on what you can do right now.",
+  "Done is better than perfect.",
+  "Keep stacking your wins.",
+  "Every completed task is a victory.",
+];
+
+const getDailyQuote = () => {
+  const today = getDateKey();
+  const dayNumber = Number(today.replace(/-/g, ""));
+  const index = dayNumber % MOTIVATIONAL_QUOTES.length;
+  return MOTIVATIONAL_QUOTES[index];
+};
+
 function TaskCheckbox({ completed }) {
   return (
     <View style={[styles.checkbox, completed && styles.checkboxCompleted]}>
@@ -42,14 +97,37 @@ export default function App() {
   const [task, setTask] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("Personal");
   const [todos, setTodos] = useState([]);
+  const [streakData, setStreakData] = useState({ streak: 0, lastWinDate: null });
+  const [streakLoaded, setStreakLoaded] = useState(false);
+  const streakReadyRef = useRef(false);
 
   useEffect(() => {
     loadTodos();
+    loadStreak();
   }, []);
 
   useEffect(() => {
     saveTodos();
   }, [todos]);
+
+  useEffect(() => {
+    if (!streakReadyRef.current) {
+      return;
+    }
+
+    saveStreak();
+  }, [streakData]);
+
+  useEffect(() => {
+    if (!streakLoaded) {
+      return;
+    }
+
+    const hasCompletedTask = todos.some((todo) => todo.completed);
+    if (hasCompletedTask) {
+      recordWinDay();
+    }
+  }, [todos, streakLoaded]);
 
   const loadTodos = async () => {
     try {
@@ -73,6 +151,51 @@ export default function App() {
     } catch (error) {
       console.log("Error saving todos:", error);
     }
+  };
+
+  const loadStreak = async () => {
+    try {
+      const savedStreak = await AsyncStorage.getItem(STREAK_KEY);
+
+      if (savedStreak !== null) {
+        const parsed = JSON.parse(savedStreak);
+        setStreakData({
+          streak: parsed.streak || 0,
+          lastWinDate: parsed.lastWinDate || null,
+        });
+      }
+    } catch (error) {
+      console.log("Error loading streak:", error);
+    } finally {
+      streakReadyRef.current = true;
+      setStreakLoaded(true);
+    }
+  };
+
+  const saveStreak = async () => {
+    try {
+      await AsyncStorage.setItem(STREAK_KEY, JSON.stringify(streakData));
+    } catch (error) {
+      console.log("Error saving streak:", error);
+    }
+  };
+
+  const recordWinDay = () => {
+    setStreakData((prev) => {
+      const today = getDateKey();
+
+      if (prev.lastWinDate === today) {
+        return prev;
+      }
+
+      const yesterday = getYesterdayKey();
+      const nextStreak = prev.lastWinDate === yesterday ? prev.streak + 1 : 1;
+
+      return {
+        streak: nextStreak,
+        lastWinDate: today,
+      };
+    });
   };
 
   const addTodo = () => {
@@ -148,6 +271,11 @@ export default function App() {
 
   const completedTasks = todos.filter((todo) => todo.completed).length;
   const totalTasks = todos.length;
+  const displayStreak = getDisplayStreak(
+    streakData.streak,
+    streakData.lastWinDate
+  );
+  const dailyQuote = getDailyQuote();
 
   const renderHeader = () => (
     <View style={styles.headerContent}>
@@ -174,6 +302,23 @@ export default function App() {
         <Text style={styles.statsText}>
           {completedTasks} of {totalTasks} tasks completed
         </Text>
+      </View>
+
+      <View style={styles.streakCard}>
+        <View style={styles.streakCardTop}>
+          <Text style={styles.streakTitle}>Daily Streak</Text>
+          <Text style={styles.streakValue}>
+            {formatStreakLabel(displayStreak)}
+          </Text>
+        </View>
+        <Text style={styles.streakHint}>
+          Complete one task today to keep your streak alive.
+        </Text>
+      </View>
+
+      <View style={styles.quoteCard}>
+        <Text style={styles.quoteLabel}>Daily Quote</Text>
+        <Text style={styles.quoteText}>&ldquo;{dailyQuote}&rdquo;</Text>
       </View>
 
       <Text style={styles.categoryLabel}>Category</Text>
@@ -382,6 +527,57 @@ const styles = StyleSheet.create({
     color: "#2563EB",
     fontWeight: "600",
     fontSize: 11,
+  },
+  streakCard: {
+    backgroundColor: "#FFFFFF",
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    marginBottom: 10,
+    borderLeftWidth: 3,
+    borderLeftColor: "#2563EB",
+  },
+  streakCardTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 4,
+  },
+  streakTitle: {
+    color: "#111827",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  streakValue: {
+    color: "#2563EB",
+    fontSize: 15,
+    fontWeight: "800",
+  },
+  streakHint: {
+    color: "#6B7280",
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  quoteCard: {
+    backgroundColor: "#FFFFFF",
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    marginBottom: 10,
+  },
+  quoteLabel: {
+    color: "#2563EB",
+    fontSize: 11,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginBottom: 4,
+  },
+  quoteText: {
+    color: "#111827",
+    fontSize: 13,
+    lineHeight: 18,
+    fontStyle: "italic",
   },
   statsCard: {
     backgroundColor: "#FFFFFF",
